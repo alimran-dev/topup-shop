@@ -32,7 +32,7 @@ const SubscriptionConfirm = () => {
   // What happens to the current subscription if there is one
   useEffect(() => {
     if (!pkg) {
-      navigate("/subscriptions", { replace: true });
+      navigate("/subscription", { replace: true });
       return;
     }
     axiosPrivate

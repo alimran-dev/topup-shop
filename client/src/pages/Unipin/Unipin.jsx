@@ -40,7 +40,8 @@ const Unipin = () => {
 
     setError("");
     setIsLoading(true);
-    if (!selected._id || !selected.price || !quantity) {
+    // A price of 0 is a valid product, so test for a missing price, not falsy.
+    if (!selected._id || selected.price == null || !quantity) {
       setError("Please select option and quantity");
       setIsLoading(false);
       return;

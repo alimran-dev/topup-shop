@@ -86,11 +86,25 @@ const getAdminTypes = async (req, res) => {
 
 const addType = async (req, res) => {
   try {
-    const { name, primaryColor, secondaryColor } = req.body;
+    const { name, image, tutorialUrl, primaryColor, secondaryColor } = req.body;
     if (!name || !String(name).trim()) {
       return res
         .status(400)
         .send({ success: false, message: "Type name is required" });
+    }
+    if (image !== undefined && image !== null && typeof image !== "string") {
+      return res
+        .status(400)
+        .send({ success: false, message: "Image must be a URL string" });
+    }
+    if (
+      tutorialUrl !== undefined &&
+      tutorialUrl !== null &&
+      typeof tutorialUrl !== "string"
+    ) {
+      return res
+        .status(400)
+        .send({ success: false, message: "Tutorial URL must be a string" });
     }
     if (primaryColor !== undefined && !isHexColor(primaryColor)) {
       return res.status(400).send({
@@ -111,6 +125,8 @@ const addType = async (req, res) => {
       isActive: true,
       primaryColor: primaryColor || DEFAULT_THEME.primaryColor,
       secondaryColor: secondaryColor || DEFAULT_THEME.secondaryColor,
+      ...(image ? { image: String(image).trim() } : {}),
+      ...(tutorialUrl ? { tutorialUrl: String(tutorialUrl).trim() } : {}),
       createdAt: new Date(),
     };
     const result = await subscriptionTypeCollection.insertOne(type);
@@ -123,15 +139,43 @@ const addType = async (req, res) => {
 
 const updateType = async (req, res) => {
   try {
-    const { id, name, serial, isActive, primaryColor, secondaryColor } =
-      req.body;
+    const {
+      id,
+      name,
+      image,
+      tutorialUrl,
+      serial,
+      isActive,
+      primaryColor,
+      secondaryColor,
+    } = req.body;
     if (!id) {
       return res
         .status(400)
         .send({ success: false, message: "Type ID is required" });
     }
-    const updateFields = { $set: {} };
+    const updateFields = { $set: {}, $unset: {} };
     if (name !== undefined) updateFields.$set.name = String(name).trim();
+    if (image !== undefined) {
+      if (typeof image !== "string") {
+        return res
+          .status(400)
+          .send({ success: false, message: "Image must be a URL string" });
+      }
+      // An empty value clears the image rather than storing a blank string.
+      if (image.trim()) updateFields.$set.image = image.trim();
+      else updateFields.$unset.image = "";
+    }
+    if (tutorialUrl !== undefined) {
+      if (typeof tutorialUrl !== "string") {
+        return res
+          .status(400)
+          .send({ success: false, message: "Tutorial URL must be a string" });
+      }
+      // An empty value clears the tutorial rather than storing a blank string.
+      if (tutorialUrl.trim()) updateFields.$set.tutorialUrl = tutorialUrl.trim();
+      else updateFields.$unset.tutorialUrl = "";
+    }
     if (serial !== undefined) {
       if (!Number.isInteger(serial) || serial <= 0) {
         return res
@@ -159,7 +203,10 @@ const updateType = async (req, res) => {
       }
       updateFields.$set.secondaryColor = secondaryColor;
     }
-    if (Object.keys(updateFields.$set).length === 0) {
+    if (
+      Object.keys(updateFields.$set).length === 0 &&
+      Object.keys(updateFields.$unset).length === 0
+    ) {
       return res
         .status(400)
         .send({ success: false, message: "Nothing to update" });
@@ -513,11 +560,14 @@ const purchaseSubscription = async (req, res) => {
     // Atomic balance deduction: the `balance: { $gte: price }` guard makes the
     // affordability check and the deduction a single operation, so concurrent
     // purchases cannot overdraw the account (same pattern as orderItemListing).
+    // Guard on matchedCount, not modifiedCount: a free (price 0) package makes
+    // the $inc a no-op, and MongoDB then reports modifiedCount 0 even though the
+    // affordability guard matched — which would wrongly reject it.
     const userUpdate = await userCollection.updateOne(
       { email, balance: { $gte: pkg.price } },
       { $inc: { balance: -pkg.price, spent: pkg.price } }
     );
-    if (!userUpdate.modifiedCount) {
+    if (!userUpdate.matchedCount) {
       return res
         .status(400)
         .send({ success: false, error: "You don't have enough balance" });

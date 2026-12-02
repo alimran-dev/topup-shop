@@ -10,6 +10,7 @@ const AllOrders = () => {
   const [orders, setOrders] = useState([]);
   const [totalOrders, setTotalOrders] = useState(0);
   const [searchEmail, setSearchEmail] = useState("");
+  const [uid, setUid] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [orderID, setOrderID] = useState("");
   const axiosPrivate = useAxiosPrivate();
@@ -40,6 +41,7 @@ const AllOrders = () => {
           category: formData?.category,
           subCategory: formData?.subCategory,
           orderID: orderID,
+          uid: uid,
         },
       })
       .then((res) => {
@@ -77,6 +79,12 @@ const AllOrders = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[orderID])
 
+  // Effect for player UID changes
+  useEffect(() => {
+    setOrders([]);
+    setTimeout(() => loadOrders(true), 0);
+  }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Effect for search trigger from FilterOrders
   useEffect(() => {
     if (searchTrigger > 0) {
@@ -104,6 +112,8 @@ const AllOrders = () => {
         setOrders={setOrders}
         orderID={orderID}
         setOrderID={setOrderID}
+        uid={uid}
+        setUid={setUid}
       />
       {orders.length <= 0 ? (
         <div className="h-[40vh] w-full flex items-center justify-center">

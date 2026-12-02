@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 const SiteSettings = () => {
     const [formData, setFormData] = useState({
         lastOrderShowPrice: true,
+        soldItemShowPrice: true,
     });
 
     const [loading, setLoading] = useState(false);
@@ -20,6 +21,7 @@ const SiteSettings = () => {
                 if (data) {
                     setFormData({
                         lastOrderShowPrice: data.lastOrderShowPrice !== false,
+                        soldItemShowPrice: data.soldItemShowPrice !== false,
                     });
                 } else {
                     toast.error("Failed To Load");
@@ -40,6 +42,7 @@ const SiteSettings = () => {
         try {
             const res = await axiosPrivate.patch("/site-settings", {
                 lastOrderShowPrice: formData.lastOrderShowPrice,
+                soldItemShowPrice: formData.soldItemShowPrice,
             });
 
             if (res.data.acknowledged) {
@@ -85,6 +88,25 @@ const SiteSettings = () => {
                                 </label>
                                 <p className="text-xs text-gray-500">
                                     When off, the price on the home page Last Orders tile is masked as *****.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <input
+                                type="checkbox"
+                                id="soldItemShowPrice"
+                                className="toggle"
+                                checked={formData.soldItemShowPrice}
+                                onChange={(e) =>
+                                    setFormData({ ...formData, soldItemShowPrice: e.target.checked })
+                                }
+                            />
+                            <div>
+                                <label htmlFor="soldItemShowPrice" className="input-label !mb-0 cursor-pointer">
+                                    Show Price on Recently Sold
+                                </label>
+                                <p className="text-xs text-gray-500">
+                                    When off, the price on the Recently Sold cards is masked as *****.
                                 </p>
                             </div>
                         </div>

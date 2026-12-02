@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -6,6 +6,8 @@ import Swal from "sweetalert2";
 import { FaPlus, FaRegEdit, FaUsers, FaHistory } from "react-icons/fa";
 import { AiFillDelete } from "react-icons/ai";
 import useAxiosPrivate from "../../hooks/useAxiosPrivate";
+import { uploadImage } from "../../utils/uploadImage";
+import YoutubeEmbed from "../../components/YoutubeEmbed";
 
 // Normalizes any "#RGB", "#RRGGBB", "RGB" or "RRGGBB" input to "#rrggbb",
 // or null when the text isn't a valid hex color.
@@ -63,6 +65,89 @@ ColorField.propTypes = {
   disabled: PropTypes.bool,
 };
 
+// Card image for a subscription type. A value is { url, file, preview }:
+// picking a file stores the File for upload on submit, pasting a URL stores it
+// directly. `preview` is what the thumbnail renders.
+const ImageField = ({ value, onChange, disabled }) => {
+  const fileRef = useRef(null);
+
+  const handleFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    onChange({ url: "", file, preview: URL.createObjectURL(file) });
+    e.target.value = "";
+  };
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="w-11 h-11 rounded border border-slate-300 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
+        {value?.preview ? (
+          <img
+            src={value.preview}
+            alt="type"
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <span className="text-[10px] text-gray-400">No img</span>
+        )}
+      </span>
+      <span className="flex flex-col gap-1">
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => fileRef.current?.click()}
+            className="px-2 py-0.5 text-xs border border-slate-300 rounded hover:border-primary disabled:opacity-60"
+          >
+            Upload
+          </button>
+          {value?.preview && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onChange({ url: "", file: null, preview: "" })}
+              className="px-2 py-0.5 text-xs text-red-500 hover:opacity-70 disabled:opacity-60"
+            >
+              Clear
+            </button>
+          )}
+        </span>
+        <input
+          type="text"
+          className="w-40 border border-slate-300 rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-primary disabled:opacity-60"
+          placeholder="or paste image URL"
+          value={value?.url || ""}
+          disabled={disabled}
+          onChange={(e) =>
+            onChange({
+              url: e.target.value,
+              file: null,
+              preview: e.target.value,
+            })
+          }
+        />
+      </span>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFile}
+      />
+    </span>
+  );
+};
+
+ImageField.propTypes = {
+  value: PropTypes.shape({
+    url: PropTypes.string,
+    file: PropTypes.object,
+    preview: PropTypes.string,
+  }),
+  onChange: PropTypes.func.isRequired,
+  disabled: PropTypes.bool,
+};
+
 const formatDuration = (pkg) => {
   const n = pkg.duration;
   const unit = pkg.durationUnit === "months" ? "Month" : "Day";
@@ -73,6 +158,13 @@ const Subscriptions = () => {
   const [types, setTypes] = useState([]);
   const [packages, setPackages] = useState([]);
   const [newTypeName, setNewTypeName] = useState("");
+  const [newTypeImage, setNewTypeImage] = useState({
+    url: "",
+    file: null,
+    preview: "",
+  });
+  const [newTypeTutorial, setNewTypeTutorial] = useState("");
+  const [addingType, setAddingType] = useState(false);
   const [newTypeColors, setNewTypeColors] = useState({
     primary: "#FA6023",
     secondary: "#E61C55",
@@ -80,11 +172,19 @@ const Subscriptions = () => {
   const [typeFilter, setTypeFilter] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  // inline row edits (serial + theme colors) — drafts stage values until the
-  // per-row Save button commits both in one PATCH
+  // inline row edits (image + tutorial + serial + theme colors) — drafts stage
+  // values until the per-row Save button commits them in one PATCH
   const [serialDrafts, setSerialDrafts] = useState({});
   const [colorDrafts, setColorDrafts] = useState({});
+  const [imageDrafts, setImageDrafts] = useState({});
+  const [tutorialUrlDrafts, setTutorialUrlDrafts] = useState({});
   const [savingId, setSavingId] = useState("");
+  // global page-level tutorial videos (stored in the siteSettings singleton)
+  const [tutorialSettings, setTutorialSettings] = useState({
+    subscriptionTutorialUrl: "",
+    mySubscriptionTutorialUrl: "",
+  });
+  const [savingTutorials, setSavingTutorials] = useState(false);
   const axiosPrivate = useAxiosPrivate();
 
   const loadTypes = () =>
@@ -101,9 +201,17 @@ const Subscriptions = () => {
       .then((res) => setPackages(res.data || []));
   };
 
+  const loadTutorialSettings = () =>
+    axiosPrivate.get("/site-settings").then((res) =>
+      setTutorialSettings({
+        subscriptionTutorialUrl: res.data?.subscriptionTutorialUrl || "",
+        mySubscriptionTutorialUrl: res.data?.mySubscriptionTutorialUrl || "",
+      })
+    );
+
   useEffect(() => {
     window.scrollTo(0, 0);
-    Promise.all([loadTypes(), loadPackages()])
+    Promise.all([loadTypes(), loadPackages(), loadTutorialSettings()])
       .catch(() => toast.error("Failed to load data!"))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,42 +225,84 @@ const Subscriptions = () => {
 
   // --- types --------------------------------------------------------------
 
-  const handleAddType = (e) => {
+  const handleAddType = async (e) => {
     e.preventDefault();
     if (!newTypeName.trim()) {
       toast.error("Please enter a type name!");
       return;
     }
-    axiosPrivate
-      .post("/subscription/admin/types", {
+    setAddingType(true);
+    try {
+      // A picked file is uploaded to imgbb; otherwise use the pasted URL.
+      let image = "";
+      if (newTypeImage.file) {
+        image = await uploadImage(newTypeImage.file);
+        if (!image) {
+          toast.error("Image upload failed!");
+          setAddingType(false);
+          return;
+        }
+      } else {
+        image = (newTypeImage.url || "").trim();
+      }
+      const body = {
         name: newTypeName.trim(),
         // server expects primaryColor/secondaryColor (per-field hex)
         primaryColor: newTypeColors.primary,
         secondaryColor: newTypeColors.secondary,
-      })
-      .then((res) => {
-        if (res.data?.insertedId) {
-          toast.success("Type added successfully!");
-          setNewTypeName("");
-          setNewTypeColors({ primary: "#FA6023", secondary: "#E61C55" });
-          loadTypes();
-        } else {
-          toast.error("Something went wrong!");
-        }
-      })
-      .catch(() => toast.error("Failed to add type!"));
+      };
+      if (image) body.image = image;
+      if (newTypeTutorial.trim()) body.tutorialUrl = newTypeTutorial.trim();
+      const res = await axiosPrivate.post("/subscription/admin/types", body);
+      if (res.data?.insertedId) {
+        toast.success("Type added successfully!");
+        setNewTypeName("");
+        setNewTypeColors({ primary: "#FA6023", secondary: "#E61C55" });
+        setNewTypeImage({ url: "", file: null, preview: "" });
+        setNewTypeTutorial("");
+        loadTypes();
+      } else {
+        toast.error("Something went wrong!");
+      }
+    } catch {
+      toast.error("Failed to add type!");
+    } finally {
+      setAddingType(false);
+    }
   };
 
-  // Inline row editor: serial + theme-color inputs stage drafts; the row's
-  // explicit Save button commits both in one PATCH (updateType $sets only
-  // the provided fields). Drafts survive a failed save so the admin can fix
-  // and retry.
-  const hasDraft = (type) =>
-    !!serialDrafts[type._id] || !!colorDrafts[type._id];
+  // Save the two global page-level tutorial URLs to the siteSettings singleton.
+  const handleSaveTutorials = () => {
+    setSavingTutorials(true);
+    axiosPrivate
+      .patch("/site-settings", {
+        subscriptionTutorialUrl: tutorialSettings.subscriptionTutorialUrl.trim(),
+        mySubscriptionTutorialUrl:
+          tutorialSettings.mySubscriptionTutorialUrl.trim(),
+      })
+      .then((res) => {
+        if (res.data?.acknowledged) toast.success("Tutorial videos saved!");
+        else toast.error("Failed to save tutorials!");
+      })
+      .catch(() => toast.error("Failed to save tutorials!"))
+      .finally(() => setSavingTutorials(false));
+  };
 
-  const saveRow = (type) => {
+  // Inline row editor: image + tutorial + serial + theme-color inputs stage
+  // drafts; the row's explicit Save button commits them in one PATCH
+  // (updateType $sets only the provided fields). Drafts survive a failed save
+  // so the admin can fix and retry.
+  const hasDraft = (type) =>
+    !!serialDrafts[type._id] ||
+    !!colorDrafts[type._id] ||
+    !!imageDrafts[type._id] ||
+    tutorialUrlDrafts[type._id] !== undefined;
+
+  const saveRow = async (type) => {
     const serialDraft = serialDrafts[type._id];
     const colorDraft = colorDrafts[type._id];
+    const imageDraft = imageDrafts[type._id];
+    const tutorialDraft = tutorialUrlDrafts[type._id];
     const body = { id: type._id };
     if (serialDraft !== undefined && serialDraft.trim()) {
       const serial = Number(serialDraft);
@@ -173,6 +323,29 @@ const Subscriptions = () => {
       body.primaryColor = primaryColor;
       body.secondaryColor = secondaryColor;
     }
+    if (imageDraft) {
+      let nextImage = "";
+      if (imageDraft.file) {
+        setSavingId(type._id);
+        nextImage = await uploadImage(imageDraft.file);
+        if (!nextImage) {
+          setSavingId("");
+          toast.error("Image upload failed!");
+          return;
+        }
+      } else {
+        nextImage = (imageDraft.url || "").trim();
+      }
+      // A blank value clears the stored image server-side.
+      if (nextImage !== (type.image || "")) body.image = nextImage;
+    }
+    if (tutorialDraft !== undefined) {
+      const nextTutorial = tutorialDraft.trim();
+      // A blank value clears the stored tutorial server-side.
+      if (nextTutorial !== (type.tutorialUrl || "")) {
+        body.tutorialUrl = nextTutorial;
+      }
+    }
     if (Object.keys(body).length === 1) {
       toast.error("No changes to save!");
       return;
@@ -189,6 +362,16 @@ const Subscriptions = () => {
             return next;
           });
           setColorDrafts((prev) => {
+            const next = { ...prev };
+            delete next[type._id];
+            return next;
+          });
+          setImageDrafts((prev) => {
+            const next = { ...prev };
+            delete next[type._id];
+            return next;
+          });
+          setTutorialUrlDrafts((prev) => {
             const next = { ...prev };
             delete next[type._id];
             return next;
@@ -236,9 +419,44 @@ const Subscriptions = () => {
     />
   );
 
+  const imageInput = (type) => (
+    <ImageField
+      value={
+        imageDrafts[type._id] ?? {
+          url: type.image || "",
+          file: null,
+          preview: type.image || "",
+        }
+      }
+      disabled={savingId === type._id}
+      onChange={(next) =>
+        setImageDrafts((prev) => ({ ...prev, [type._id]: next }))
+      }
+    />
+  );
+
+  const tutorialInput = (type) => (
+    <input
+      type="text"
+      className="w-44 border border-slate-300 rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-primary disabled:opacity-60"
+      placeholder="YouTube URL"
+      value={tutorialUrlDrafts[type._id] ?? type.tutorialUrl ?? ""}
+      disabled={savingId === type._id}
+      onChange={(e) =>
+        setTutorialUrlDrafts((prev) => ({
+          ...prev,
+          [type._id]: e.target.value,
+        }))
+      }
+      onKeyDown={(e) => {
+        if (e.key === "Enter") saveRow(type);
+      }}
+    />
+  );
+
   const saveButton = (type) => (
     <button
-      title="Save serial & color changes"
+      title="Save image, tutorial, serial & color changes"
       className="px-3 py-1 rounded text-xs font-semibold bg-gradient text-white disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
       disabled={savingId === type._id || !hasDraft(type)}
       onClick={() => saveRow(type)}
@@ -391,12 +609,76 @@ const Subscriptions = () => {
         </div>
       </div>
 
+      {/* Tutorial videos (global, embedded on the customer pages) */}
+      <div className="border border-slate-200 rounded-md shadow-sm p-5 mb-6">
+        <h3 className="text-lg font-semibold mb-1">Tutorial Videos</h3>
+        <p className="text-sm text-gray-500 mb-4">
+          YouTube links embedded on the customer subscription pages. Leave a
+          field empty to hide that page&apos;s tutorial.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="input-label">
+              Subscription Page Tutorial (YouTube URL)
+            </label>
+            <input
+              type="text"
+              className="input"
+              placeholder="https://www.youtube.com/watch?v=..."
+              value={tutorialSettings.subscriptionTutorialUrl}
+              onChange={(e) =>
+                setTutorialSettings((prev) => ({
+                  ...prev,
+                  subscriptionTutorialUrl: e.target.value,
+                }))
+              }
+            />
+            <div className="mt-3">
+              <YoutubeEmbed
+                url={tutorialSettings.subscriptionTutorialUrl}
+                title="Subscription page tutorial preview"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="input-label">
+              My Subscription Page Tutorial (YouTube URL)
+            </label>
+            <input
+              type="text"
+              className="input"
+              placeholder="https://www.youtube.com/watch?v=..."
+              value={tutorialSettings.mySubscriptionTutorialUrl}
+              onChange={(e) =>
+                setTutorialSettings((prev) => ({
+                  ...prev,
+                  mySubscriptionTutorialUrl: e.target.value,
+                }))
+              }
+            />
+            <div className="mt-3">
+              <YoutubeEmbed
+                url={tutorialSettings.mySubscriptionTutorialUrl}
+                title="My Subscription page tutorial preview"
+              />
+            </div>
+          </div>
+        </div>
+        <button
+          onClick={handleSaveTutorials}
+          className="button bg-gradient mt-4"
+          disabled={savingTutorials}
+        >
+          {savingTutorials ? "Saving..." : "Save Tutorials"}
+        </button>
+      </div>
+
       {/* Types */}
       <div className="border border-slate-200 rounded-md shadow-sm p-5 mb-6">
         <h3 className="text-lg font-semibold mb-3">Subscription Types</h3>
         <form
           onSubmit={handleAddType}
-          className="flex flex-col sm:flex-row flex-wrap gap-3 mb-4 max-w-xl"
+          className="flex flex-col sm:flex-row flex-wrap items-center gap-3 mb-4"
         >
           <input
             type="text"
@@ -423,8 +705,27 @@ const Subscriptions = () => {
               }
             />
           </label>
-          <button type="submit" className="button bg-gradient shrink-0 flex items-center gap-2">
-            <FaPlus /> Add Type
+          <label className="flex items-center gap-1.5 text-sm text-gray-600">
+            Image
+            <ImageField value={newTypeImage} onChange={setNewTypeImage} />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm text-gray-600">
+            Tutorial
+            <input
+              type="text"
+              className="w-44 border border-slate-300 rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-primary disabled:opacity-60"
+              placeholder="YouTube URL"
+              value={newTypeTutorial}
+              disabled={addingType}
+              onChange={(e) => setNewTypeTutorial(e.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="button bg-gradient shrink-0 flex items-center gap-2"
+            disabled={addingType}
+          >
+            <FaPlus /> {addingType ? "Adding..." : "Add Type"}
           </button>
         </form>
 
@@ -439,8 +740,10 @@ const Subscriptions = () => {
                 <thead>
                   <tr className="border-b border-slate-200 text-left">
                     <th className="py-2 pr-4">Name</th>
+                    <th className="py-2 pr-4">Image</th>
                     <th className="py-2 pr-4">Serial</th>
                     <th className="py-2 pr-4">Colors</th>
+                    <th className="py-2 pr-4">Tutorial</th>
                     <th className="py-2 pr-4">Status</th>
                     <th className="py-2">Actions</th>
                   </tr>
@@ -449,6 +752,7 @@ const Subscriptions = () => {
                   {types.map((type) => (
                     <tr key={type._id} className="border-b border-slate-100">
                       <td className="py-2 pr-4">{type.name}</td>
+                      <td className="py-2 pr-4">{imageInput(type)}</td>
                       <td className="py-2 pr-4">{serialInput(type)}</td>
                       <td className="py-2 pr-4">
                         <div className="flex items-center gap-1.5">
@@ -456,6 +760,7 @@ const Subscriptions = () => {
                           {colorInput(type, "secondary")}
                         </div>
                       </td>
+                      <td className="py-2 pr-4">{tutorialInput(type)}</td>
                       <td className="py-2 pr-4">
                         <span
                           className={`badge ${
@@ -518,6 +823,10 @@ const Subscriptions = () => {
                       {type.isActive === false ? "Inactive" : "Active"}
                     </span>
                   </div>
+                  <div className="text-sm text-gray-500 flex items-center gap-2">
+                    <span className="shrink-0">Image:</span>
+                    {imageInput(type)}
+                  </div>
                   <p className="text-sm text-gray-500 flex items-center gap-2">
                     Serial: {serialInput(type)}
                   </p>
@@ -525,6 +834,10 @@ const Subscriptions = () => {
                     Colors: {colorInput(type, "primary")}
                     {colorInput(type, "secondary")}
                   </p>
+                  <div className="text-sm text-gray-500 flex items-center gap-2">
+                    <span className="shrink-0">Tutorial:</span>
+                    {tutorialInput(type)}
+                  </div>
                   <div className="flex items-center gap-4 pt-1">
                     {saveButton(type)}
                     <button

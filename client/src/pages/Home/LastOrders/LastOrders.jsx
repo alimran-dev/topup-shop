@@ -94,7 +94,7 @@ const LastOrders = () => {
                                             boxShadow: `0 2px 10px -2px ${colors.primaryColor}55`,
                                         } : undefined;
                                         return subscribed ? (
-                                            <Link key={order?._id} to="/subscriptions" title="View subscription plans" className={cardClass} style={cardStyle}>
+                                            <Link key={order?._id} to="/subscription" title="View subscription plans" className={cardClass} style={cardStyle}>
                                                 {row}
                                             </Link>
                                         ) : (

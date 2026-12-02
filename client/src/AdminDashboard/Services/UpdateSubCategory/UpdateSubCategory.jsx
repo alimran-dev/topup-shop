@@ -26,6 +26,7 @@ const UpdateSubCategory = () => {
     const [serial, setSerial] = useState(0);
     const [isActive, setIsActive] = useState(true);
     const [notice, setNotice] = useState('');
+    const [productNotice, setProductNotice] = useState('');
     const [description, setDescription] = useState('');
     const [redirectUrl, setRedirectUrl] = useState('');
     const [serviceType, setServiceType] = useState('standard');
@@ -62,6 +63,7 @@ const UpdateSubCategory = () => {
             setSerial(res?.data?.serial || 0);
             setIsActive(res?.data?.isActive !== false);
             setNotice(res?.data?.notice || '');
+            setProductNotice(res?.data?.productNotice || '');
             setDescription(res?.data?.description || '');
             setRedirectUrl(res?.data?.redirectUrl || '');
             setServiceType(res?.data?.serviceType === 'itemListing' ? 'itemListing' : 'standard');
@@ -181,6 +183,7 @@ const UpdateSubCategory = () => {
                 image: uploadedImage,
                 rules: value,
                 notice: notice || null,
+                productNotice: productNotice || null,
                 description: description || null,
                 redirectUrl: redirectUrl || null,
                 serviceType: serviceType === 'itemListing' ? 'itemListing' : null,
@@ -446,6 +449,23 @@ const UpdateSubCategory = () => {
                     />
                     <p className="text-xs text-gray-500 mt-1">
                         This notice banner will appear when users view this service's child services. Leave empty for no notice.
+                    </p>
+                </div>
+
+                {/* Product Page Notice */}
+                <div>
+                    <label htmlFor="" className="input-label">
+                        Product Page Notice <span className="text-gray-400 text-sm">(optional — shown on this service's product page)</span>
+                    </label>
+                    <textarea
+                        name="productNotice"
+                        className="input w-full h-24 resize-y"
+                        placeholder="Enter notice text for the product page..."
+                        value={productNotice}
+                        onChange={(e) => setProductNotice(e.target.value)}
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                        This notice banner will appear at the top of this service's product page. Leave empty for no notice.
                     </p>
                 </div>
 

@@ -107,7 +107,8 @@ const SubCategory = () => {
 
   // handle purchase
   const handleProceedToConfirmation = () => {
-    if (!selected.idx || !selected.name || !selected.price) {
+    // A price of 0 is a valid product, so test for a missing price, not falsy.
+    if (!selected.idx || !selected.name || selected.price == null) {
       toast.error("Please select an option");
       return;
     }
@@ -196,6 +197,20 @@ const SubCategory = () => {
   return (
     <div className="flex flex-col gap-5">
       <Loader isLoading={isLoading} />
+
+      {/* Admin-set notice for this product page — only renders when set */}
+      {allData?.productNotice?.trim() && (
+        <div className="bg-primary px-1 pb-1 border-4 border-primary rounded-md">
+          <h2 className="text-center text-white font-bold text-lg md:text-xl uppercase py-1 md:py-3">
+            Notice
+          </h2>
+          <div className="px-3 md:px-6 py-2 md:py-4 bg-slate-800 text-white text-sm leading-6 text-justify rounded-md">
+            <p className="text-center whitespace-pre-line">
+              {allData.productNotice}
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center gap-3 border-2 py-4 px-6 rounded">
         <img

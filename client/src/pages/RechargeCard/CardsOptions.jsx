@@ -65,8 +65,8 @@ const CardsOptions = () => {
     setError("");
     setIsLoading(true);
 
-    // check option selected or not
-    if (!selected.id || !selected.price) {
+    // check option selected or not (a price of 0 is a valid product)
+    if (!selected.id || selected.price == null) {
       setError("Please select an option");
       setIsLoading(false);
       return;
@@ -116,7 +116,7 @@ const CardsOptions = () => {
         },
       });
     } else {
-      if (!selected.id || !selected.price) {
+      if (!selected.id || selected.price == null) {
         setError("Please select option and quantity");
         setIsLoading(false);
         return;

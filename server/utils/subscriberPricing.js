@@ -195,7 +195,8 @@ const computeOptionSubscriberPrice = async (
 ) => {
   if (!activeTiers?.length) return null;
   const manual = resolveSubscriberPrice(option.subscriberPrices, activeTiers);
-  if (manual) return manual;
+  // A resolved price of 0 is a real price, so only a null result means "unset".
+  if (manual !== null) return manual;
 
   const rows = (option.combo || []).filter(
     (r) => r.quantity && r.quantity > 0
@@ -214,7 +215,10 @@ const computeOptionSubscriberPrice = async (
       unitPricesByKey?.get(key)?.prices,
       activeTiers
     );
-    if (resolved) {
+    // A resolved price of 0 is a real price, so only a null result counts as
+    // unpriced. Check `winner` separately below so a free unit still marks the
+    // option as priced.
+    if (resolved !== null) {
       total += resolved.price * row.quantity;
       if (!winner) winner = resolved;
     } else if (unitNormalsByKey?.has(key)) {

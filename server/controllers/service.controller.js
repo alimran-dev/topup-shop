@@ -142,6 +142,7 @@ const getService = async (req, res) => {
             createdAt: 1,
             childCount: 1,
             notice: 1,
+            productNotice: 1,
             description: 1,
             redirectUrl: 1,
             serviceType: 1,
@@ -340,6 +341,7 @@ const addSubCategory = async (req, res) => {
       inputs,
       rules,
       notice,
+      productNotice,
       description,
       redirectUrl,
       serviceType,
@@ -406,6 +408,9 @@ const addSubCategory = async (req, res) => {
       if (notice) {
         subCategory.notice = notice;
       }
+      if (productNotice) {
+        subCategory.productNotice = productNotice;
+      }
       if (description) {
         subCategory.description = description;
       }
@@ -464,6 +469,7 @@ const updateSubCategory = async (req, res) => {
       rules,
       isActive,
       notice,
+      productNotice,
       description,
       redirectUrl,
       serviceType,
@@ -498,6 +504,13 @@ const updateSubCategory = async (req, res) => {
     if (notice !== undefined && notice !== "" && notice !== null) {
       newSubCategory.$set.notice = notice;
     }
+    if (
+      productNotice !== undefined &&
+      productNotice !== "" &&
+      productNotice !== null
+    ) {
+      newSubCategory.$set.productNotice = productNotice;
+    }
     if (description !== undefined && description !== "" && description !== null) {
       newSubCategory.$set.description = description;
     }
@@ -514,6 +527,10 @@ const updateSubCategory = async (req, res) => {
     if (notice === "" || notice === null) {
       if (!updateDoc.$unset) updateDoc.$unset = {};
       updateDoc.$unset.notice = 1;
+    }
+    if (productNotice === "" || productNotice === null) {
+      if (!updateDoc.$unset) updateDoc.$unset = {};
+      updateDoc.$unset.productNotice = 1;
     }
     if (description === "" || description === null) {
       if (!updateDoc.$unset) updateDoc.$unset = {};

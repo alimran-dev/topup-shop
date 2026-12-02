@@ -119,6 +119,7 @@ const AddSubCategory = () => {
         image: uploadedImage,
         rules: value,
         notice: e.target.notice?.value || "",
+        productNotice: e.target.productNotice?.value || "",
         description: descriptionValue,
         redirectUrl: e.target.redirectUrl?.value || "",
       };
@@ -467,6 +468,21 @@ const AddSubCategory = () => {
           />
           <p className="text-xs text-gray-500 mt-1">
             This notice banner will appear when users view this service's child services. Leave empty for no notice.
+          </p>
+        </div>
+
+        {/* Product Page Notice */}
+        <div>
+          <label htmlFor="" className="input-label">
+            Product Page Notice <span className="text-gray-400 text-sm">(optional — shown on this service's product page)</span>
+          </label>
+          <textarea
+            name="productNotice"
+            className="input w-full h-24 resize-y"
+            placeholder="Enter notice text for the product page..."
+          />
+          <p className="text-xs text-gray-500 mt-1">
+            This notice banner will appear at the top of this service's product page. Leave empty for no notice.
           </p>
         </div>
 

@@ -76,6 +76,7 @@ import Subscribers from "../AdminDashboard/Subscriptions/Subscribers";
 import SubscriptionHistory from "../AdminDashboard/Subscriptions/SubscriptionHistory";
 import SubscriberPricing from "../AdminDashboard/SubscriberPricing/SubscriberPricing";
 import SubscriptionsPage from "../pages/Subscriptions/Subscriptions";
+import SubscriptionPackages from "../pages/Subscriptions/SubscriptionPackages";
 import SubscriptionConfirm from "../pages/Subscriptions/SubscriptionConfirm";
 import MySubscription from "../pages/Subscriptions/MySubscription";
 const router = createBrowserRouter([
@@ -113,8 +114,12 @@ const router = createBrowserRouter([
         element: <Shell />,
       },
       {
-        path: "/subscriptions",
+        path: "/subscription",
         element: <SubscriptionsPage />,
+      },
+      {
+        path: "/subscription/:typeId",
+        element: <SubscriptionPackages />,
       },
       {
         path: "/cards/:next",

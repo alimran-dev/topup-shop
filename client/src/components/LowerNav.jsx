@@ -1,5 +1,5 @@
 import { AiOutlineHome, AiOutlineSolution } from "react-icons/ai";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
 import avatar from "../assets/images/avater.png";
 import { IoGridOutline } from "react-icons/io5";
@@ -15,10 +15,13 @@ import { LuListTodo } from "react-icons/lu";
 const LowerNav = () => {
   const { user } = useAuth();
   const { isAdmin } = useIsAdmin();
+  const location = useLocation();
+  // Same match rule as a NavLink without `end`
+  const isAddBalanceActive = location.pathname.startsWith("/addBalance");
   // const user = true;
   // const isAdmin = true;
   return (
-    <div className="sticky left-0 bottom-0 w-full z-20 pb-1 pt-1.5 bg-white flex items-center justify-around outline outline-2 outline-gray-400 md:hidden">
+    <div className="sticky left-0 bottom-0 w-full z-20 pb-1 pt-1.5 bg-white flex items-center justify-around border-t-2 border-gray-400 md:hidden">
       {user ? (
         isAdmin ? (
           <>
@@ -93,7 +96,7 @@ const LowerNav = () => {
               </div>
             </NavLink>
             <NavLink
-              to={"/subscriptions"}
+              to={"/subscription"}
               className={({ isActive, isPending }) =>
                 isPending ? "pending" : isActive ? "text-primary flex-1" : "flex-1"
               }
@@ -106,12 +109,25 @@ const LowerNav = () => {
             <NavLink
               to={"/addBalance"}
               className={({ isActive, isPending }) =>
-                isPending ? "pending" : isActive ? "text-primary flex-1" : "flex-1"
+                isPending
+                  ? "pending"
+                  : isActive
+                    ? "text-primary flex-1"
+                    : "flex-1"
               }
             >
+              {/* Raised, highlighted CTA — the primary money action in the dock */}
               <div className="flex flex-col items-center">
-                <MdAccountBalance className="text-2xl" />
-                <p className="text-xs font-medium text-center">Add Balance</p>
+                <div className="relative z-10 -mt-5 bg-gradient-to-b from-primary to-secondary text-white rounded-full w-12 h-12 flex items-center justify-center shadow-lg shadow-primary/40 ring-4 ring-white">
+                  <MdAccountBalance className="text-2xl" />
+                </div>
+                <p
+                  className={`text-xs font-bold text-center mt-0.5 ${
+                    isAddBalanceActive ? "text-primary" : "text-gray-600"
+                  }`}
+                >
+                  Add Money
+                </p>
               </div>
             </NavLink>
             <NavLink
@@ -156,7 +172,7 @@ const LowerNav = () => {
             </div>
           </NavLink>
           <NavLink
-            to={"/subscriptions"}
+            to={"/subscription"}
             className={({ isActive, isPending }) =>
               isPending ? "pending" : isActive ? "text-primary flex-1" : "flex-1"
             }

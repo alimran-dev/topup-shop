@@ -13,6 +13,8 @@ const FilterOrders = ({
   triggerSearch,
   orderID,
   setOrderID,
+  uid,
+  setUid,
 }) => {
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -97,6 +99,26 @@ const FilterOrders = ({
     setOrderID(orderIdInt || "");
   }
 
+  // Player UID search — exclusive like Email and Order ID: typing a UID clears
+  // the other filters so the result is the UID match alone.
+  const handleUid = (value) => {
+    setFromDate("");
+    setToDate("");
+    setSelectedCategory("");
+    setSelectedSubCategory("");
+
+    setFormData({
+      fromDate: "",
+      toDate: "",
+      category: "",
+      subCategory: "",
+    });
+    setOrders([]);
+    setSearchEmail("");
+    setOrderID("");
+    setUid(value);
+  }
+
   const handleFromDateChange = (e) => {
     const value = e.target.value;
     setFromDate(value);
@@ -168,6 +190,14 @@ const FilterOrders = ({
           placeholder="1001"
           value={orderID}
           onChange={(e) => handleOrderId(e.target.value)}
+        />
+        <label className="input-label">Player UID</label>
+        <input
+          type="text"
+          className="input"
+          placeholder="Player UID"
+          value={uid}
+          onChange={(e) => handleUid(e.target.value)}
         />
       </div>
 
@@ -270,6 +300,8 @@ FilterOrders.propTypes = {
   triggerSearch: PropTypes.func.isRequired,
   orderID: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   setOrderID: PropTypes.func.isRequired,
+  uid: PropTypes.string.isRequired,
+  setUid: PropTypes.func.isRequired,
 };
 
 export default FilterOrders;

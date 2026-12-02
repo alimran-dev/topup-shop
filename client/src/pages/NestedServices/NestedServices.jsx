@@ -32,6 +32,8 @@ const NestedServices = () => {
   const [soldTotal, setSoldTotal] = useState(0);
   const [soldPage, setSoldPage] = useState(1);
   const [soldLoading, setSoldLoading] = useState(false);
+  // Admin-controlled price visibility on the Recently Sold cards
+  const [showSoldPrice, setShowSoldPrice] = useState(true);
   const requestRef = useRef(0);
   const soldRequestRef = useRef(0);
   const listTopRef = useRef(null);
@@ -144,6 +146,14 @@ const NestedServices = () => {
       .then((res) => setBounds(res.data))
       .catch(() => setBounds(null));
   }, [axiosPublic, parentId, isItemListing]);
+
+  // Sold-item price visibility is a site-wide admin setting
+  useEffect(() => {
+    axiosPublic
+      .get("/site-settings")
+      .then((res) => setShowSoldPrice(res?.data?.soldItemShowPrice !== false))
+      .catch(() => setShowSoldPrice(true));
+  }, [axiosPublic]);
 
   // Load the requested page whenever the service, sort, filters or page change.
   // requestRef identifies the current query so a superseded in-flight response
@@ -352,13 +362,15 @@ const NestedServices = () => {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
+              <div className="grid grid-cols-3 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-5">
                 {soldItems.map((item) => (
                   <ItemCard
                     key={item._id}
                     item={item}
                     statLabels={parentService?.statLabels}
                     isSold
+                    compact
+                    showPrice={showSoldPrice}
                   />
                 ))}
               </div>

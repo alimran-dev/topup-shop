@@ -5,6 +5,8 @@ import Loader from "../../components/Loader";
 import InfinityLoader from "../../components/InfinityLoader";
 import InfiniteScroll from "react-infinite-scroll-component";
 import { Link } from "react-router-dom";
+import YoutubeEmbed from "../../components/YoutubeEmbed";
+import { getYoutubeEmbedUrl } from "../../utils/youtube";
 
 const statusBadge = (status) => {
   const map = {
@@ -35,6 +37,7 @@ const MySubscription = () => {
   const [totalItems, setTotalItems] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedAgreement, setSelectedAgreement] = useState(null);
+  const [tutorialUrl, setTutorialUrl] = useState("");
   const modalRef = useRef(null);
   const axiosPrivate = useAxiosPrivate();
 
@@ -61,11 +64,14 @@ const MySubscription = () => {
     Promise.all([
       axiosPrivate.get("/subscription/my"),
       axiosPrivate.get(`/subscription/my/history?page=1&limit=${LIMIT}`),
+      // Tutorial is optional — a failure here must not block the page.
+      axiosPrivate.get("/site-settings").catch(() => ({ data: {} })),
     ])
-      .then(([myRes, historyRes]) => {
+      .then(([myRes, historyRes, settingsRes]) => {
         setSubscriptions(myRes.data?.subscriptions || []);
         setHistory(historyRes.data?.items || []);
         setTotalItems(historyRes.data?.totalItems || 0);
+        setTutorialUrl(settingsRes.data?.mySubscriptionTutorialUrl || "");
       })
       .catch(() => toast.error("Failed to load subscription data!"))
       .finally(() => setIsLoading(false));
@@ -94,7 +100,7 @@ const MySubscription = () => {
               No Subscription Yet
             </span>
             <Link
-              to={"/subscriptions"}
+              to={"/subscription"}
               className="border-2 border-primary px-4 py-0.5 rounded font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent"
             >
               Subscribe
@@ -159,7 +165,7 @@ const MySubscription = () => {
                 sub.effectiveStatus === "cancelled" ||
                 sub.effectiveStatus === "expired") && (
                 <Link
-                  to="/subscriptions"
+                  to={`/subscription/${sub.typeId}`}
                   className="block text-center bg-gradient-to-r from-primary to-secondary text-white text-sm font-semibold rounded-md py-1.5 mt-4"
                 >
                   {sub.effectiveStatus === "active"
@@ -173,6 +179,16 @@ const MySubscription = () => {
           ))}
         </div>
       </div>
+
+      {getYoutubeEmbedUrl(tutorialUrl) && (
+        <div className="mt-10">
+          <h3 className="text-lg font-bold mb-3">Tutorial</h3>
+          <YoutubeEmbed
+            url={tutorialUrl}
+            title="My subscription tutorial"
+          />
+        </div>
+      )}
 
       {/* purchase & action history */}
       <div className="mt-10">

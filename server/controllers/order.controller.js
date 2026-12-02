@@ -828,6 +828,9 @@ const orderItemListing = async (req, res) => {
     // makes the affordability check and the deduction a single operation, so
     // concurrent purchases of different items cannot overdraw the account.
     // If it fails, release the claim so the item is not lost.
+    // Guard on matchedCount, not modifiedCount: a free (price 0) item makes the
+    // $inc a no-op, and MongoDB then reports modifiedCount 0 even though the
+    // affordability guard matched — which would wrongly reject it.
     const userUpdate = await userCollection.updateOne(
       { email: email, balance: { $gte: totalPrice } },
       {
@@ -838,7 +841,7 @@ const orderItemListing = async (req, res) => {
         },
       }
     );
-    if (!userUpdate.modifiedCount) {
+    if (!userUpdate.matchedCount) {
       await serviceItemCollection.updateOne(
         { _id: new ObjectId(itemId) },
         { $set: { isSold: false }, $unset: { soldTo: 1, soldAt: 1 } }
@@ -1554,19 +1557,33 @@ const orderCoinProduct = async (req, res) => {
 
 const getAllOrderAdmin = async (req, res) => {
   try {
-    const { page, limit, search, fromDate, toDate, category, subCategory, orderID } =
-      req.query;
+    const {
+      page,
+      limit,
+      search,
+      fromDate,
+      toDate,
+      category,
+      subCategory,
+      orderID,
+      uid,
+    } = req.query;
     const pageInt = parseInt(page);
     const limitInt = parseInt(limit);
     const orderIDInt = parseInt(orderID);
     // console.log(pageInt, limitInt);
-    if(orderIDInt){
+    if (orderIDInt) {
       const order = await orderCollection.findOne({ orderID: orderIDInt });
-      return res.send({orders: order?[order]:[], totalOrders: order ? 1: 0});
+      return res.send({ orders: order ? [order] : [], totalOrders: order ? 1 : 0 });
     }
     let filter = {};
     if (search) {
       filter = { email: { $regex: new RegExp(search, "i") } };
+    }
+    // Player UID search — partial match on the uid stored in the order info.
+    // UIDs are always stored as strings, so no numeric handling is needed.
+    if (uid && String(uid).trim()) {
+      filter["info.uid"] = { $regex: new RegExp(String(uid).trim(), "i") };
     }
     const fromDateObj = new Date(fromDate);
     const toDateObj = new Date(toDate);
